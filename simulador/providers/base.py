@@ -29,6 +29,7 @@ class Pronostico:
     elevacion: float | None
     dias: list[DiaClima] = field(default_factory=list)
     desde_cache: bool = False
+    hoy: str = ""                # primer día de pronóstico; los anteriores son días pasados
     consultado: str = ""         # fecha-hora ISO de la consulta a la API
 
     def to_dict(self):

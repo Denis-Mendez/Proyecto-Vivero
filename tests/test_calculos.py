@@ -54,10 +54,34 @@ def test_gd_diario():
     assert gdd.gd_diario(None, 10) is None
 
 
-def test_gd_acumulado_y_racha():
-    assert gdd.gd_acumulado([1, None, 2]) == [1, None, 3]
-    assert gdd.dias_consecutivos_sobre([18, 19, 17, 18, 18, 20], 18, 3)
-    assert not gdd.dias_consecutivos_sobre([18, 19, 17, 18, 18], 18, 3)
+def test_suma_movil_7_dias():
+    vals = [1, 2, 3, 4, 5, 6, 7, 8]
+    assert gdd.suma_movil(vals, 7) == [None] * 6 + [28, 35]
+    assert gdd.suma_movil([1, None, 3, 4, 5, 6, 7, 8], 7)[6] is None   # falta un dato en la ventana
+
+
+def test_niveles_alerta_area_tecnica():
+    # <50 sin alerta; 50 a <70 clones de alta tasa; >=70 todos los materiales
+    assert gdd.nivel_alerta(49.9) == 0
+    assert gdd.nivel_alerta(50) == 1
+    assert gdd.nivel_alerta(69.9) == 1
+    assert gdd.nivel_alerta(70) == 2
+    assert gdd.nivel_alerta(None) is None
+
+
+def test_alerta_semanal_con_datos_reales():
+    """Respuesta real del 09-11-2026 con 6 días pasados: el 09-11 suma 37,8 GD; alerta alta tasa desde el 14-11."""
+    import copy
+    from simulador.config import DEFAULTS
+    from simulador.servicio import calcular_tabla
+    p = openmeteo.interpretar(json.loads((FIX / "om_pasado.json").read_text(encoding="utf-8")), dias_pasados=6)
+    t = calcular_tabla(p, copy.deepcopy(DEFAULTS))
+    assert t["hoy"] == "2026-11-09" and len(t["filas"]) == 16 and len(t["pasados"]) == 6
+    # 03-11..09-11: 6,7 + 7,5 + 6,75 + 8,4 + 2,2 + 1,85 + 4,4 = 37,8
+    assert t["filas"][0]["gd_semana"] == 37.8 and t["filas"][0]["nivel"] == 0
+    assert t["alerta"]["primer_alta_tasa"] == "2026-11-14"
+    assert t["alerta"]["primer_todos"] is None
+    assert t["alerta"]["pico"]["fecha"] == "2026-11-24" and t["alerta"]["pico"]["gd_semana"] == 66.7
 
 
 # --- Proveedor Open-Meteo (respuesta real guardada el 04-11-2026) ---

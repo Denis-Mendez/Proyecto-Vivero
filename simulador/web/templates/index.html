@@ -2,7 +2,7 @@
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">{% endblock %}
 {% block contenido %}
 <div class="row g-3">
-  <div class="col-lg-4 col-xl-3">
+  <div class="col-lg-4 col-xl-3 order-2 order-lg-1">
     <div class="tarjeta">
       <h2 class="titulo-sec">Ubicación</h2>
       <div id="map" data-zoom="{{ ubicacion.zoom|default(16) }}"></div>
@@ -21,13 +21,24 @@
     </div>
   </div>
 
-  <div class="col-lg-8 col-xl-9">
+  <div class="col-lg-8 col-xl-9 order-1 order-lg-2">
     <div id="aviso-fuente" class="fuente-datos mb-2"></div>
+    <a id="alerta-gd" class="alerta-gd n0 d-block text-decoration-none mb-3" href="/grados-dia">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div class="titulo-sec mb-1">Alerta de crecimiento · grados día en 7 días</div>
+        <span class="small" style="color:var(--petroleo)">Ver detalle ›</span>
+      </div>
+      <div class="d-flex align-items-end gap-3 flex-wrap">
+        <div><span class="valor" id="a-valor">–</span> <span class="small text-secondary">GD hoy</span></div>
+        <div class="estado pb-1" id="a-estado">Cargando…</div>
+      </div>
+      <div class="detalle mt-1" id="a-detalle"></div>
+    </a>
     <div class="row g-2 g-md-3 mb-3">
       <div class="col-6 col-md-3"><div class="kpi"><div class="kpi-lbl">ET₀ hoy</div><div class="kpi-val" id="k-et0">–</div><div class="kpi-u">mm/día</div></div></div>
       <div class="col-6 col-md-3"><div class="kpi k2"><div class="kpi-lbl">ET₀ 7 días</div><div class="kpi-val" id="k-et07">–</div><div class="kpi-u">mm acumulados</div></div></div>
       <div class="col-6 col-md-3"><div class="kpi k3"><div class="kpi-lbl">Lluvia</div><div class="kpi-val" id="k-lluvia">–</div><div class="kpi-u" id="k-lluvia-u">mm</div></div></div>
-      <div class="col-6 col-md-3"><div class="kpi k4"><div class="kpi-lbl">Grados día</div><div class="kpi-val" id="k-gd">–</div><div class="kpi-u">acumulados · Tb {{ g.tb }} °C (exp.)</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi k4"><div class="kpi-lbl">GD hoy</div><div class="kpi-val" id="k-gd">–</div><div class="kpi-u">grados día del día · Tb {{ g.tb|int }} °C</div></div></div>
     </div>
 
     <div class="tarjeta mb-3">

@@ -10,18 +10,18 @@ from pathlib import Path
 
 DEFAULTS = {
     "proveedor": "open-meteo",          # "open-meteo" o "meteoblue"
-    "open_meteo": {"api_key": "", "dias": 16},
+    "open_meteo": {"api_key": "", "dias": 16, "dias_pasados": 6},
     "meteoblue": {"api_key": ""},
     "red": {"proxy": "", "timeout_s": 15},
     "cache": {"vigencia_horas": 3},
     # Vivero Fray Bentos (MdP)
     "ubicacion": {"nombre": "Vivero Fray Bentos", "lat": -33.1295, "lon": -58.1924, "zoom": 16},
-    "grados_dia": {                     # hipótesis sin validar — ver core/gdd.py
+    "grados_dia": {                     # criterio del área técnica — ver core/gdd.py
         "tb": 13.0,
         "tsup": 35.0,
-        "alerta_diaria": 18.0,
-        "alerta_dias_consecutivos": 3,
-        "umbral_acumulado": 150.0,
+        "ventana_dias": 7,
+        "umbral_alta_tasa": 50.0,       # 50 a <70 GD en 7 días: clones de alta tasa
+        "umbral_todos": 70.0,           # >=70 GD en 7 días: todos los materiales
     },
 }
 

@@ -70,7 +70,16 @@ def test_csv(cliente):
 
 def test_grados_dia(cliente):
     r = cliente.get("/grados-dia?lat=-33.12&lon=-58.3")
-    assert r.status_code == 200 and b"experimental" in r.data
+    assert r.status_code == 200 and "Criterio del área técnica".encode() in r.data
+
+
+def test_grados_dia_alerta_con_dias_pasados(cliente, monkeypatch):
+    datos = json.loads((FIX / "om_pasado.json").read_text(encoding="utf-8"))
+    monkeypatch.setattr(openmeteo, "obtener", lambda *a, **k: openmeteo.interpretar(datos, 6))
+    html = cliente.get("/grados-dia?lat=-33.1295&lon=-58.1924").data.decode()
+    assert "alerta para clones de alta tasa" in html and "sáb 14/11" in html
+    t = cliente.post("/api/pronostico", json={"lat": -33.1295, "lon": -58.1924}).get_json()
+    assert t["alerta"]["hoy"]["gd_semana"] == 37.8 and t["filas"][0]["fecha"] == "2026-11-09"
 
 
 def test_alturas(cliente):
@@ -84,3 +93,8 @@ def test_ubicacion_por_defecto_vivero(cliente):
     r = cliente.get("/")
     assert b'value="-33.1295"' in r.data and b'value="-58.1924"' in r.data
     assert b"logo-mdp-blanco.svg" in r.data
+
+
+def test_grados_dia_umbrales_en_script(cliente):
+    html = cliente.get("/grados-dia?lat=-33.12&lon=-58.3").data.decode()
+    assert "const U1 = 50.0, U2 = 70.0;" in html

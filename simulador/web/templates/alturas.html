@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 {% block titulo %}Alturas · Simulador Vivero{% endblock %}
 {% block contenido %}
+<div class="en-desarrollo mb-3">
+  <b>En desarrollo · fase futura.</b> Más adelante esta sección va a dar alertas por local, MG, altura y cantidad de plantas
+  a partir del conteo. Por ahora se puede probar la versión experimental de abajo.
+</div>
 <div class="experimental mb-3">
-  <b>Modelo experimental (preparación de la fase 3).</b> Ajusta una recta altura ~ GD acumulados por Local y MG.
+  <b>Modelo experimental.</b> Ajusta una recta altura ~ GD acumulados por Local y MG.
   Supone crecimiento lineal en GD, válido solo dentro del rango medido. Tb = {{ g.tb }} °C y Tsup = {{ g.tsup }} °C sin validar.
 </div>
 <div class="row g-3">

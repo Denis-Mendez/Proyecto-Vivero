@@ -4,7 +4,7 @@ from flask import Flask
 from .config import cargar_config, carpeta_datos
 from .storage.cache import Cache
 
-__version__ = "2.1.0"
+__version__ = "2.2.0"
 
 
 def create_app(cfg: dict | None = None, ruta_db=None) -> Flask:
@@ -20,6 +20,15 @@ def create_app(cfg: dict | None = None, ruta_db=None) -> Flask:
     def _dec(v, n=1):
         """Número con coma decimal (formato Uruguay); '–' si no hay dato."""
         return "–" if v is None else f"{v:.{n}f}".replace(".", ",")
+
+    @app.template_filter("fecha_corta")
+    def _fecha_corta(iso):
+        """'2026-11-14' -> 'vie 14/11'."""
+        if not iso:
+            return "–"
+        import datetime as _dt
+        d = _dt.date.fromisoformat(iso)
+        return f"{['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'][d.weekday()]} {d:%d/%m}"
 
     @app.context_processor
     def _version():

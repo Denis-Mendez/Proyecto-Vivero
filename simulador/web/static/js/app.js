@@ -60,6 +60,23 @@
       <td class="${md}">${fmt(f.et0_hs)}</td><td class="${lg} text-secondary">${fmt(f.et0_ref)}</td><td>${fmt(f.gd)}</td></tr>`).join("");
   }
 
+  const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+  const fechaCorta = (iso) => { const d = new Date(iso + "T12:00:00"); return `${DIAS[d.getDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`; };
+  function mostrarAlerta(t) {
+    const a = t.alerta, caja = $("alerta-gd");
+    const n = a.hoy && a.hoy.nivel !== null ? a.hoy.nivel : 0;
+    caja.className = `alerta-gd n${n} d-block text-decoration-none mb-3`;
+    $("a-valor").textContent = a.hoy ? fmt(a.hoy.gd_semana) : "–";
+    $("a-estado").textContent = a.hoy ? a.hoy.texto : "Sin dato";
+    const partes = [];
+    if (a.primer_todos) partes.push(`Alerta <b>todos los materiales</b> desde el <b>${fechaCorta(a.primer_todos)}</b>.`);
+    if (a.primer_alta_tasa && (!a.primer_todos || a.primer_alta_tasa < a.primer_todos))
+      partes.push(`Alerta <b>clones de alta tasa</b> desde el <b>${fechaCorta(a.primer_alta_tasa)}</b>.`);
+    if (!a.primer_alta_tasa) partes.push(`Sin alertas en los próximos ${a.dias_con_dato} días.`);
+    if (a.pico) partes.push(`Máximo: ${fmt(a.pico.gd_semana)} GD el ${fechaCorta(a.pico.fecha)}.`);
+    $("a-detalle").innerHTML = partes.join(" ");
+  }
+
   async function consultar() {
     const lat = latIn.value.replace(",", "."), lon = lonIn.value.replace(",", ".");
     $("estado").textContent = "Consultando…"; $("estado").className = "small mt-2 text-secondary";
@@ -75,7 +92,8 @@
       $("k-et07").textContent = fmt(suma(et0.slice(0, 7)), 0);
       $("k-lluvia").textContent = fmt(suma(f.map((x) => x.precip)), 0);
       $("k-lluvia-u").textContent = `mm en ${f.length} días`;
-      $("k-gd").textContent = fmt(t.gd_total, 0);
+      $("k-gd").textContent = fmt(f[0] && f[0].gd, 1);
+      mostrarAlerta(t);
       dibujar(f); llenarTabla(f);
       const cuando = t.consultado.replace("T", " ").slice(0, 16);
       $("aviso-fuente").innerHTML = `Fuente: <b>${t.fuente}</b> · ${t.lat.toFixed(3)}, ${t.lon.toFixed(3)} · ${t.elevacion ?? "?"} m · ${cuando}` +
@@ -84,7 +102,7 @@
       $("estado").textContent = "";
       const q = `lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`;
       $("btn-csv").href = `/exportar.csv?${q}`; $("btn-csv").classList.remove("disabled");
-      $("link-gd").href = `/grados-dia?${q}`;
+      $("link-gd").href = `/grados-dia?${q}`; $("alerta-gd").href = `/grados-dia?${q}`;
     } catch (e) {
       $("estado").textContent = "Error: " + e.message; $("estado").className = "small mt-2 text-danger";
     }

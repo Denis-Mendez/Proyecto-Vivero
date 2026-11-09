@@ -1,49 +1,65 @@
 {% extends "base.html" %}
-{% block titulo %}Grados día · Simulador Vivero{% endblock %}
+{% block titulo %}Alertas de grados día · Simulador Vivero{% endblock %}
 {% block contenido %}
 {% set g = t.parametros_gd %}
-<div class="experimental mb-3">
-  <b>Modelo experimental.</b> Temperatura base {{ g.tb }} °C, umbral superior {{ g.tsup }} °C, alerta diaria
-  ≥ {{ g.alerta_diaria }} GD y referencia de {{ g.umbral_acumulado }} GD acumulados son <b>hipótesis de trabajo sin validar</b>
-  para las especies del vivero. Se cambian en <code>config.toml</code> y se calibrarán con mediciones de altura.
-</div>
-<p class="fuente-datos">Fuente: {{ t.fuente }} · punto {{ '%.3f'|format(t.lat) }}, {{ '%.3f'|format(t.lon) }} ·
-  consultado {{ t.consultado[:16]|replace('T',' ') }}{% if t.desde_cache %} · <span class="badge text-bg-light border">datos guardados</span>{% endif %}</p>
+{% set a = t.alerta %}
+{% set nh = a.hoy.nivel if a.hoy and a.hoy.nivel is not none else 0 %}
 
 <div class="row g-3 mb-3">
-  <div class="col-md-4"><div class="kpi k4"><div class="kpi-lbl">GD acumulados ({{ t.filas|length }} días)</div>
-    <div class="kpi-val">{{ '%.0f'|format(t.gd_total) }}</div><div class="kpi-u">°C·día</div>
-    {% set pct = [100, (t.gd_total / g.umbral_acumulado * 100)]|min %}
-    <div class="progress mt-2" style="height:6px"><div class="progress-bar" style="width: {{ pct }}%"></div></div>
-    <div class="kpi-u mt-1">{{ '%.0f'|format(t.gd_total) }} / {{ g.umbral_acumulado|int }} GD de referencia</div></div></div>
-  <div class="col-md-8">
-    {% if t.alerta_consecutiva %}
-      <div class="alert alert-danger mb-2"><b>Alerta:</b> se pronostican al menos {{ g.alerta_dias_consecutivos }} días consecutivos con GD ≥ {{ g.alerta_diaria }}
-        (T media ≥ {{ g.tb + g.alerta_diaria }} °C).</div>
-    {% elif t.alerta_diaria %}
-      <div class="alert alert-warning mb-2">Hay días con GD ≥ {{ g.alerta_diaria }} (T media ≥ {{ g.tb + g.alerta_diaria }} °C).</div>
-    {% else %}
-      <div class="alert alert-light border mb-2">Sin días sobre el umbral de alerta en el pronóstico.</div>
-    {% endif %}
+  <div class="col-lg-7">
+    <div class="alerta-gd n{{ nh }} h-100">
+      <div class="titulo-sec mb-1">Hoy · {{ a.hoy.fecha|fecha_corta if a.hoy else '–' }}</div>
+      <div class="d-flex align-items-end gap-3 flex-wrap">
+        <div><span class="valor">{{ a.hoy.gd_semana|dec if a.hoy else '–' }}</span> <span class="small text-secondary">GD en 7 días</span></div>
+        <div class="estado pb-1">{{ a.hoy.texto if a.hoy else 'Sin dato' }}</div>
+      </div>
+      <div class="detalle mt-2">
+        {% if a.primer_todos %}
+          Se pronostica <b>alerta para todos los materiales</b> desde el <b>{{ a.primer_todos|fecha_corta }}</b>.
+        {% endif %}
+        {% if a.primer_alta_tasa and (not a.primer_todos or a.primer_alta_tasa < a.primer_todos) %}
+          Se pronostica <b>alerta para clones de alta tasa</b> desde el <b>{{ a.primer_alta_tasa|fecha_corta }}</b>.
+        {% endif %}
+        {% if not a.primer_alta_tasa %}Sin alertas en los próximos {{ a.dias_con_dato }} días.{% endif %}
+        {% if a.pico %}<br>Máximo pronosticado: <b>{{ a.pico.gd_semana|dec }} GD</b> el {{ a.pico.fecha|fecha_corta }}.{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="tarjeta h-100">
+      <div class="titulo-sec">Criterio del área técnica</div>
+      <div class="leyenda mb-2">
+        <span class="chip n0">menos de {{ g.umbral_alta_tasa|int }} GD · sin alerta</span>
+        <span class="chip n1">{{ g.umbral_alta_tasa|int }} a {{ g.umbral_todos|int }} GD · clones de alta tasa</span>
+        <span class="chip n2">{{ g.umbral_todos|int }} GD o más · todos los materiales</span>
+      </div>
+      <p class="nota">Grados día acumulados en {{ g.ventana_dias }} días móviles (el día y los {{ g.ventana_dias - 1 }} anteriores).
+        GD diario = (T máx + T mín)/2 − {{ g.tb|dec }} °C, con tope de {{ g.tsup|int }} °C. Los días ya pasados se completan con el dato
+        de Open-Meteo para el punto.</p>
+    </div>
   </div>
 </div>
 
 <div class="row g-3">
   <div class="col-lg-8"><div class="tarjeta">
-    <h2 class="titulo-sec">GD diarios y acumulados</h2>
-    <div class="grafico"><canvas id="graficoGD"></canvas></div>
+    <h2 class="titulo-sec">Grados día en 7 días · próximos {{ t.filas|length }} días</h2>
+    <div class="grafico"><canvas id="graficoGD" aria-label="Grados día en 7 días móviles con umbrales de alerta"></canvas></div>
+    <p class="fuente-datos mt-2 mb-0">Fuente: {{ t.fuente }} · {{ '%.3f'|format(t.lat) }}, {{ '%.3f'|format(t.lon) }} ·
+      {{ t.consultado[:16]|replace('T',' ') }}{% if t.desde_cache %} · <span class="badge text-bg-light border">datos guardados</span>{% endif %}</p>
   </div></div>
   <div class="col-lg-4"><div class="tarjeta">
-    <h2 class="titulo-sec">Detalle</h2>
+    <h2 class="titulo-sec">Detalle diario</h2>
+    <div class="table-responsive">
     <table class="table table-sm tabla">
-      <thead><tr><th>Fecha</th><th>T media</th><th>GD</th><th>Acum.</th></tr></thead>
+      <thead><tr><th>Día</th><th>GD día</th><th>GD 7 días</th><th>Alerta</th></tr></thead>
       <tbody>{% for f in t.filas %}
-        <tr><td>{{ f.fecha[8:10] }}/{{ f.fecha[5:7] }}</td>
-          <td>{{ ((f.tmax + f.tmin) / 2)|dec if f.tmax is not none and f.tmin is not none else '–' }}</td>
-          <td class="{{ 'text-danger fw-semibold' if f.gd is not none and f.gd >= g.alerta_diaria else '' }}">{{ f.gd|dec }}</td>
-          <td>{{ f.gd_acum|dec }}</td></tr>
+        <tr><td>{{ f.fecha|fecha_corta }}</td>
+          <td>{{ f.gd|dec }}</td>
+          <td class="fw-semibold">{{ f.gd_semana|dec }}</td>
+          <td>{% if f.nivel is not none %}<span class="chip n{{ f.nivel }}">{{ ['sin alerta', 'alta tasa', 'todos'][f.nivel] }}</span>{% else %}–{% endif %}</td></tr>
       {% endfor %}</tbody>
     </table>
+    </div>
   </div></div>
 </div>
 {% endblock %}
@@ -51,19 +67,27 @@
 <script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
 <script>
   const filas = {{ t.filas | tojson }};
+  const U1 = {{ t.parametros_gd.umbral_alta_tasa }}, U2 = {{ t.parametros_gd.umbral_todos }};
+  const color = n => n === 2 ? "#FF2E5B" : n === 1 ? "#FF5500" : "#17954E";
+  const dias = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+  const etiqueta = f => { const d = new Date(f.fecha + "T12:00:00"); return dias[d.getDay()] + " " + f.fecha.slice(8, 10); };
+  const cel = window.matchMedia("(max-width: 767.98px)").matches;
+  const linea = (v, c, txt) => ({ type: "line", label: txt, data: filas.map(() => v), borderColor: c,
+                                  borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, order: 0 });
   new Chart(document.getElementById("graficoGD"), {
     data: {
-      labels: filas.map(f => f.fecha.slice(8,10) + "/" + f.fecha.slice(5,7)),
+      labels: filas.map(etiqueta),
       datasets: [
-        { type: "bar", label: "GD diario", data: filas.map(f => f.gd), backgroundColor: "rgba(23,149,78,0.65)", borderRadius: 3, yAxisID: "y" },
-        { type: "line", label: "GD acumulado", data: filas.map(f => f.gd_acum), borderColor: "#FF5500", backgroundColor: "#FF5500", tension: 0.2, yAxisID: "y2", pointRadius: 2 },
+        { type: "bar", label: "GD en 7 días", data: filas.map(f => f.gd_semana), order: 1, borderRadius: 4,
+          backgroundColor: filas.map(f => color(f.nivel)) },
+        linea(U1, "#FF5500", `${U1} GD · clones de alta tasa`),
+        linea(U2, "#FF2E5B", `${U2} GD · todos los materiales`),
       ]
     },
     options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
-      plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } } },
-      scales: { y: { beginAtZero: true, title: { display: true, text: "GD diario (°C·día)" }, grid: { color: "#E3ECEE" } },
-                y2: { position: "right", beginAtZero: true, title: { display: true, text: "GD acumulado" }, grid: { display: false } },
-                x: { grid: { display: false } } } }
+      plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: cel ? 10 : 12 } } } },
+      scales: { y: { beginAtZero: true, suggestedMax: U2 + 10, title: { display: !cel, text: "GD en 7 días (°C·día)" }, grid: { color: "#E3ECEE" } },
+                x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } } } }
   });
 </script>
 {% endblock %}

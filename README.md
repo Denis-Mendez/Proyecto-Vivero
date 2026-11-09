@@ -12,8 +12,8 @@ con la identidad visual de Montes del Plata y adaptada a celular.
 |---|---|
 | ET₀ Penman-Monteith FAO-56 | **Validado** contra los ejemplos resueltos de FAO-56 (tests) y contra la ET₀ de Open-Meteo |
 | ET₀ Hargreaves-Samani | Validado en la fórmula; solo control (subestima en días nublados) |
-| Grados día | **Experimental**: Tb 13 °C, Tsup 35 °C y umbrales sin validar por especie |
-| Altura ~ GD acumulados | **Experimental**: regresión lineal, preparación para la fase 3 |
+| Alertas de grados día | **Criterio del área técnica**: suma móvil de 7 días (Tb 13 °C, tope 35 °C). 50 a <70 GD → alerta clones de alta tasa; ≥70 GD → alerta todos los materiales |
+| Altura ~ GD acumulados | **En desarrollo** (fase futura: alertas por local, MG, altura y cantidad a partir del conteo) |
 
 ## Desarrollo local
 

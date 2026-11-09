@@ -7,6 +7,7 @@ proveedor = "open-meteo"          # "open-meteo" o "meteoblue"
 [open_meteo]
 api_key = ""                      # vacío = servicio gratuito (solo uso no comercial)
 dias = 16                         # días de pronóstico (máximo 16)
+dias_pasados = 6                  # días anteriores a hoy, para completar la suma de 7 días
 
 [meteoblue]
 api_key = ""
@@ -24,9 +25,9 @@ lat = -33.1295
 lon = -58.1924
 zoom = 16                         # acercamiento inicial del mapa
 
-[grados_dia]                      # HIPÓTESIS SIN VALIDAR — calibrar con datos de altura
+[grados_dia]                      # criterio del área técnica (nov-2026)
 tb = 13.0                         # temperatura base, °C
 tsup = 35.0                       # umbral superior (corte horizontal), °C
-alerta_diaria = 18.0              # GD diario que dispara alerta
-alerta_dias_consecutivos = 3
-umbral_acumulado = 150.0          # referencia de manejo en la barra de progreso
+ventana_dias = 7                  # suma móvil: el día y los 6 anteriores
+umbral_alta_tasa = 50.0           # 50 a <70 GD: alerta clones de alta tasa de crecimiento
+umbral_todos = 70.0               # 70 GD o más: alerta todos los materiales

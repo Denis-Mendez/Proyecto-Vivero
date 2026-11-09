@@ -88,7 +88,7 @@ def alturas_view():
         try:
             u = _cfg()["ubicacion"]
             t = _tabla(u["lat"], u["lon"])
-            gd_futuros = t["gd_total"]
+            gd_futuros = t["gd_pronosticado"]
             aviso = f"Proyección con {gd_futuros} GD pronosticados ({len(t['filas'])} días, {u['nombre']})."
         except ErrorProveedor as e:
             aviso = f"Sin proyección: {e}"

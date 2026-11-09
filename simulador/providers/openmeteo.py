@@ -25,19 +25,22 @@ MAPEO = {
 UNIDADES_ESPERADAS = {"wind_speed_10m_mean": "m/s", "shortwave_radiation_sum": "MJ/m²"}
 
 
-def construir_url_y_params(lat, lon, dias=16, api_key=""):
+def construir_url_y_params(lat, lon, dias=16, api_key="", dias_pasados=0):
     base = "https://customer-api.open-meteo.com" if api_key else "https://api.open-meteo.com"
     params = {
         "latitude": lat, "longitude": lon, "daily": ",".join(VARIABLES),
-        "forecast_days": dias, "timezone": "auto", "wind_speed_unit": "ms",
+        "forecast_days": dias, "past_days": dias_pasados, "timezone": "auto", "wind_speed_unit": "ms",
     }
     if api_key:
         params["apikey"] = api_key
     return f"{base}/v1/forecast", params
 
 
-def interpretar(datos: dict) -> Pronostico:
-    """Convierte la respuesta JSON de Open-Meteo al formato común."""
+def interpretar(datos: dict, dias_pasados: int = 0) -> Pronostico:
+    """Convierte la respuesta JSON de Open-Meteo al formato común.
+
+    Con dias_pasados > 0 la respuesta empieza esos días antes de hoy; `hoy` marca el primer día de pronóstico.
+    """
     if datos.get("error"):
         raise ErrorProveedor(f"Open-Meteo: {datos.get('reason', 'error desconocido')}")
     daily = datos.get("daily")
@@ -52,12 +55,13 @@ def interpretar(datos: dict) -> Pronostico:
     for i, fecha in enumerate(daily["time"]):
         valores = {campo: (daily.get(var) or [None] * len(daily["time"]))[i] for campo, var in MAPEO.items()}
         dias.append(DiaClima(fecha=fecha, **valores))
+    hoy = daily["time"][dias_pasados] if dias_pasados < len(daily["time"]) else daily["time"][-1]
     return Pronostico(fuente="Open-Meteo", lat=datos["latitude"], lon=datos["longitude"],
-                      elevacion=datos.get("elevation"), dias=dias)
+                      elevacion=datos.get("elevation"), dias=dias, hoy=hoy)
 
 
-def obtener(lat, lon, dias=16, api_key="", timeout=15, proxies=None) -> Pronostico:
-    url, params = construir_url_y_params(lat, lon, dias, api_key)
+def obtener(lat, lon, dias=16, api_key="", timeout=15, proxies=None, dias_pasados=0) -> Pronostico:
+    url, params = construir_url_y_params(lat, lon, dias, api_key, dias_pasados)
     try:
         r = requests.get(url, params=params, timeout=timeout, proxies=proxies)
     except requests.RequestException as e:
@@ -68,4 +72,4 @@ def obtener(lat, lon, dias=16, api_key="", timeout=15, proxies=None) -> Pronosti
         except ValueError:
             motivo = r.text[:200]
         raise ErrorProveedor(f"Open-Meteo respondió {r.status_code}: {motivo}")
-    return interpretar(r.json())
+    return interpretar(r.json(), dias_pasados)
