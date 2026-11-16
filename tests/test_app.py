@@ -98,3 +98,23 @@ def test_ubicacion_por_defecto_vivero(cliente):
 def test_grados_dia_umbrales_en_script(cliente):
     html = cliente.get("/grados-dia?lat=-33.12&lon=-58.3").data.decode()
     assert "const U1 = 50.0, U2 = 70.0;" in html
+
+
+def test_api_caida_muestra_aviso_y_arranca_hoy(cliente, monkeypatch, hoy_fijo):
+    """Caso real del 16-11-2026: la API falló y se mostraba la consulta vieja desde el día 12."""
+    cliente.post("/api/pronostico", json={"lat": -33.12, "lon": -58.3})      # guarda consulta (04-11 a 19-11)
+    hoy_fijo["hoy"] = "2026-11-10"                                           # pasan unos días
+    monkeypatch.setattr(openmeteo, "obtener", lambda *a, **k: (_ for _ in ()).throw(ErrorProveedor("429 límite diario")))
+    t = cliente.post("/api/pronostico", json={"lat": -33.12, "lon": -58.3}).get_json()
+    assert t["desactualizado"] and "429" in t["error"]
+    assert t["filas"][0]["fecha"] == "2026-11-10" and len(t["filas"]) == 10
+    html = cliente.get("/grados-dia?lat=-33.12&lon=-58.3").data.decode()
+    assert "No se pudo actualizar el pronóstico" in html
+
+
+def test_cambio_de_dia_fuerza_actualizar(cliente, hoy_fijo):
+    cliente.post("/api/pronostico", json={"lat": -33.12, "lon": -58.3})
+    hoy_fijo["hoy"] = "2026-11-05"                                           # al otro día, misma caché vigente
+    t = cliente.post("/api/pronostico", json={"lat": -33.12, "lon": -58.3}).get_json()
+    assert cliente.llamadas["n"] == 2                                         # no reusó la caché del día anterior
+    assert t["filas"][0]["fecha"] == "2026-11-05"

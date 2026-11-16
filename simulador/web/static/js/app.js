@@ -94,6 +94,14 @@
       $("k-lluvia-u").textContent = `mm en ${f.length} días`;
       $("k-gd").textContent = fmt(f[0] && f[0].gd, 1);
       mostrarAlerta(t);
+      const av = $("aviso-desact");
+      if (t.desactualizado) {
+        const cuandoD = t.consultado.replace("T", " ").slice(0, 16);
+        av.innerHTML = `<b>No se pudo actualizar el pronóstico.</b> Se muestran los datos guardados de la consulta del ` +
+          `<b>${cuandoD}</b>, desde hoy en adelante. Probá de nuevo en unos minutos.` +
+          (t.error ? `<div class="small mt-1 text-secondary">Motivo: ${t.error.replace(/</g, "&lt;")}</div>` : "");
+        av.classList.remove("d-none");
+      } else { av.classList.add("d-none"); }
       dibujar(f); llenarTabla(f);
       const cuando = t.consultado.replace("T", " ").slice(0, 16);
       $("aviso-fuente").innerHTML = `Fuente: <b>${t.fuente}</b> · ${t.lat.toFixed(3)}, ${t.lon.toFixed(3)} · ${t.elevacion ?? "?"} m · ${cuando}` +

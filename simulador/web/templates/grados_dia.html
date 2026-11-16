@@ -5,6 +5,11 @@
 {% set a = t.alerta %}
 {% set nh = a.hoy.nivel if a.hoy and a.hoy.nivel is not none else 0 %}
 
+{% if t.desactualizado %}
+<div class="aviso-desact mb-3" role="alert"><b>No se pudo actualizar el pronóstico.</b> Se muestran los datos guardados de la consulta del
+  <b>{{ t.consultado[:16]|replace('T',' ') }}</b>, desde hoy en adelante. Probá de nuevo en unos minutos.
+  {% if t.error %}<div class="small mt-1 text-secondary">Motivo: {{ t.error }}</div>{% endif %}</div>
+{% endif %}
 <div class="row g-3 mb-3">
   <div class="col-lg-7">
     <div class="alerta-gd n{{ nh }} h-100">

@@ -3,14 +3,28 @@
 Las rutas de Flask llaman a estas funciones; así la lógica se puede probar sin interfaz.
 """
 import datetime as dt
+import logging
+import time
 
 from .core import et0 as fao
 from .core import gdd
 from .providers import openmeteo, meteoblue
 from .providers.base import Pronostico, ErrorProveedor
 
+log = logging.getLogger("simulador")
+
 # Cambiar la versión invalida la caché cuando cambia el formato de los datos guardados
 VERSION_CACHE = "v2"
+ZONA_POR_DEFECTO = "America/Montevideo"
+
+
+def hoy_local(zona: str = ZONA_POR_DEFECTO) -> str:
+    """Fecha de hoy (AAAA-MM-DD) en la zona horaria del punto. Los tests la reemplazan."""
+    try:
+        from zoneinfo import ZoneInfo
+        return dt.datetime.now(ZoneInfo(zona)).date().isoformat()
+    except Exception:                                     # sin base de zonas: Uruguay es UTC-3 fijo
+        return (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=3)).date().isoformat()
 
 
 def _proxies(cfg):
@@ -18,31 +32,45 @@ def _proxies(cfg):
     return {"http": p, "https": p} if p else None
 
 
+def _consultar_api(cfg, lat, lon) -> Pronostico:
+    if cfg["proveedor"] == "meteoblue":
+        return meteoblue.obtener(lat, lon, cfg["meteoblue"]["api_key"], cfg["red"]["timeout_s"], _proxies(cfg))
+    om = cfg["open_meteo"]
+    return openmeteo.obtener(lat, lon, om["dias"], om["api_key"], cfg["red"]["timeout_s"],
+                             _proxies(cfg), om.get("dias_pasados", 0))
+
+
 def obtener_pronostico(cfg, cache, lat, lon) -> Pronostico:
-    """Devuelve el pronóstico usando caché vigente; si la API falla, usa la última consulta guardada."""
-    fuente = cfg["proveedor"]
-    clave = f"{fuente}|{VERSION_CACHE}"
+    """Devuelve el pronóstico.
+
+    1. Si hay una consulta guardada de las últimas horas y es del mismo día, la reutiliza.
+    2. Si no, consulta la API (con un reintento).
+    3. Si la API falla, devuelve la última consulta guardada marcada con el error,
+       para que la pantalla avise que los datos no están actualizados.
+    """
+    clave = f"{cfg['proveedor']}|{VERSION_CACHE}"
     vigente = cache.ultima(clave, lat, lon, cfg["cache"]["vigencia_horas"])
     if vigente:
         p = Pronostico.from_dict(vigente[1])
-        p.consultado, p.desde_cache = vigente[0], True
-        return p
-    try:
-        if fuente == "meteoblue":
-            p = meteoblue.obtener(lat, lon, cfg["meteoblue"]["api_key"],
-                                  cfg["red"]["timeout_s"], _proxies(cfg))
-        else:
-            om = cfg["open_meteo"]
-            p = openmeteo.obtener(lat, lon, om["dias"], om["api_key"], cfg["red"]["timeout_s"],
-                                  _proxies(cfg), om.get("dias_pasados", 0))
-    except ErrorProveedor:
-        vieja = cache.ultima(clave, lat, lon)        # sin límite de antigüedad
-        if not vieja:
-            raise
-        p = Pronostico.from_dict(vieja[1])
-        p.consultado, p.desde_cache = vieja[0], True
-        return p
-    p.consultado = cache.guardar(clave, lat, lon, p.to_dict())
+        if p.hoy and p.hoy >= hoy_local(p.zona):         # cambió el día: hay que actualizar
+            p.consultado, p.desde_cache = vigente[0], True
+            return p
+    error = None
+    for intento in range(2):
+        try:
+            p = _consultar_api(cfg, lat, lon)
+            p.consultado = cache.guardar(clave, lat, lon, p.to_dict())
+            return p
+        except ErrorProveedor as e:
+            error = e
+            log.warning("Fallo la consulta a %s (intento %d): %s", cfg["proveedor"], intento + 1, e)
+            if intento == 0:
+                time.sleep(1.5)
+    vieja = cache.ultima(clave, lat, lon)                 # sin límite de antigüedad
+    if not vieja:
+        raise error
+    p = Pronostico.from_dict(vieja[1])
+    p.consultado, p.desde_cache, p.error = vieja[0], True, str(error)
     return p
 
 
@@ -84,8 +112,12 @@ def calcular_tabla(p: Pronostico, cfg) -> dict:
         f["gd_semana"] = _r(s, 1)
         f["nivel"] = gdd.nivel_alerta(s, g["umbral_alta_tasa"], g["umbral_todos"])
 
-    filas = [f for f in todos if not p.hoy or f["fecha"] >= p.hoy]
-    pasados = [f for f in todos if p.hoy and f["fecha"] < p.hoy]
+    # Se muestra desde HOY (fecha real en la zona del punto), aunque los datos sean de una consulta vieja
+    hoy_real = hoy_local(p.zona)
+    corte = max(p.hoy, hoy_real) if p.hoy else hoy_real
+    filas = [f for f in todos if f["fecha"] >= corte]
+    pasados = [f for f in todos if f["fecha"] < corte]
+    desactualizado = bool(p.error) or bool(p.hoy and p.hoy < hoy_real)
 
     con_dato = [f for f in filas if f["nivel"] is not None]
     hoy = filas[0] if filas else None
@@ -103,7 +135,8 @@ def calcular_tabla(p: Pronostico, cfg) -> dict:
     }
     return {
         "fuente": p.fuente, "lat": p.lat, "lon": p.lon, "elevacion": p.elevacion,
-        "consultado": p.consultado, "desde_cache": p.desde_cache, "hoy": p.hoy,
+        "consultado": p.consultado, "desde_cache": p.desde_cache, "hoy": corte,
+        "desactualizado": desactualizado, "error": p.error,
         "hay_radiacion": any(f["rs"] is not None for f in filas),
         "filas": filas,
         "pasados": pasados,

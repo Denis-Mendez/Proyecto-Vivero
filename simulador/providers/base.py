@@ -30,6 +30,8 @@ class Pronostico:
     dias: list[DiaClima] = field(default_factory=list)
     desde_cache: bool = False
     hoy: str = ""                # primer día de pronóstico; los anteriores son días pasados
+    zona: str = "America/Montevideo"  # zona horaria del punto (para saber qué día es hoy)
+    error: str = ""              # motivo, si no se pudo actualizar y se muestran datos guardados
     consultado: str = ""         # fecha-hora ISO de la consulta a la API
 
     def to_dict(self):

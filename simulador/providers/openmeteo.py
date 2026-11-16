@@ -57,7 +57,8 @@ def interpretar(datos: dict, dias_pasados: int = 0) -> Pronostico:
         dias.append(DiaClima(fecha=fecha, **valores))
     hoy = daily["time"][dias_pasados] if dias_pasados < len(daily["time"]) else daily["time"][-1]
     return Pronostico(fuente="Open-Meteo", lat=datos["latitude"], lon=datos["longitude"],
-                      elevacion=datos.get("elevation"), dias=dias, hoy=hoy)
+                      elevacion=datos.get("elevation"), dias=dias, hoy=hoy,
+                      zona=datos.get("timezone") or "America/Montevideo")
 
 
 def obtener(lat, lon, dias=16, api_key="", timeout=15, proxies=None, dias_pasados=0) -> Pronostico:

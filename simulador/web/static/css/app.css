@@ -119,3 +119,4 @@ a { color: var(--petroleo); }
 .en-desarrollo { background: #fff; border: 1px dashed var(--petroleo); border-radius: 10px; padding: 12px 14px; font-size: .88rem; }
 .kpi .kpi-val.n1 { color: var(--nivel1); }
 .kpi .kpi-val.n2 { color: var(--nivel2); }
+.aviso-desact { background: #FFF2F5; border: 1px solid #FFC0CE; border-left: 6px solid var(--nivel2); border-radius: 10px; padding: 12px 14px; font-size: .9rem; color: var(--texto); }

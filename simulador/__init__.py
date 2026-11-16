@@ -4,7 +4,7 @@ from flask import Flask
 from .config import cargar_config, carpeta_datos
 from .storage.cache import Cache
 
-__version__ = "2.2.0"
+__version__ = "2.2.1"
 
 
 def create_app(cfg: dict | None = None, ruta_db=None) -> Flask:
