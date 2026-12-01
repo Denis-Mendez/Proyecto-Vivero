@@ -81,14 +81,6 @@ def test_grados_dia_alerta_con_dias_pasados(cliente, monkeypatch):
     t = cliente.post("/api/pronostico", json={"lat": -33.1295, "lon": -58.1924}).get_json()
     assert t["alerta"]["hoy"]["gd_semana"] == 37.8 and t["filas"][0]["fecha"] == "2026-11-09"
 
-
-def test_alturas(cliente):
-    datos = {"archivo_alturas": (open(FIX / "alturas.csv", "rb"), "a.csv"),
-             "archivo_temp": (open(FIX / "temperaturas.csv", "rb"), "t.csv"), "proyectar": "1"}
-    r = cliente.post("/alturas", data=datos, content_type="multipart/form-data")
-    assert r.status_code == 200 and b"MG1" in r.data
-
-
 def test_ubicacion_por_defecto_vivero(cliente):
     r = cliente.get("/")
     assert b'value="-33.1295"' in r.data and b'value="-58.1924"' in r.data

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from simulador.core import et0 as fao
-from simulador.core import gdd, alturas
+from simulador.core import gdd
 from simulador.providers import openmeteo
 
 FIX = Path(__file__).parent / "fixtures"
@@ -104,16 +104,3 @@ def test_pm_consistente_con_openmeteo():
 def test_openmeteo_error():
     with pytest.raises(openmeteo.ErrorProveedor):
         openmeteo.interpretar({"error": True, "reason": "x"})
-
-
-# --- Alturas ---
-def test_alturas_regresion():
-    res = alturas.analizar((FIX / "alturas.csv").read_bytes(), (FIX / "temperaturas.csv").read_bytes(),
-                           tb=13, tsup=35, gd_futuros=100)
-    a = next(r for r in res["resultados"] if r["local"] == "A")
-    # GD = 7/día; 1-oct: 7, 15-oct: 105, 29-oct: 203. Alturas medias 5,5 / 8,5 / 11,5
-    assert a["gd_actual"] == 203
-    assert a["pendiente"] == pytest.approx(3 / 98, abs=1e-4)
-    assert a["r"] == 1.0
-    assert a["altura_proyectada"] == pytest.approx(11.5 + 100 * 3 / 98, abs=0.1)
-    assert res["mediciones_sin_temperatura"] == 1      # la de B en diciembre

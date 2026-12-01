@@ -1,47 +1,169 @@
 {% extends "base.html" %}
 {% block titulo %}Alturas · Simulador Vivero{% endblock %}
 {% block contenido %}
-<div class="en-desarrollo mb-3">
-  <b>En desarrollo · fase futura.</b> Más adelante esta sección va a dar alertas por local, MG, altura y cantidad de plantas
-  a partir del conteo. Por ahora se puede probar la versión experimental de abajo.
-</div>
-<div class="experimental mb-3">
-  <b>Modelo experimental.</b> Ajusta una recta altura ~ GD acumulados por Local y MG.
-  Supone crecimiento lineal en GD, válido solo dentro del rango medido. Tb = {{ g.tb }} °C y Tsup = {{ g.tsup }} °C sin validar.
-</div>
-<div class="row g-3">
-  <div class="col-lg-4"><div class="tarjeta">
-    <h2 class="titulo-sec">Cargar datos</h2>
-    <form method="post" enctype="multipart/form-data">
-      <label class="form-label small">Alturas (CSV: Fecha, Local, MG, Individuo, Altura)</label>
-      <input class="form-control form-control-sm mb-2" type="file" name="archivo_alturas" accept=".csv">
-      <label class="form-label small">Temperaturas diarias (CSV: Fecha, Tmax, Tmin)</label>
-      <input class="form-control form-control-sm mb-2" type="file" name="archivo_temp" accept=".csv">
-      <div class="form-check small mb-3"><input class="form-check-input" type="checkbox" name="proyectar" id="proyectar" value="1">
-        <label class="form-check-label" for="proyectar">Proyectar con los GD del pronóstico</label></div>
-      <button class="btn btn-verde w-100">Analizar</button>
-    </form>
-    <p class="nota mt-2">La serie de temperaturas debe cubrir todos los días desde el inicio del cultivo, sin huecos.
-      Se aceptan separador <code>,</code> o <code>;</code> y fechas AAAA-MM-DD o DD/MM/AAAA.</p>
-  </div></div>
-  <div class="col-lg-8">
-    {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+{% if msg %}<div class="alert alert-light border mb-3">{{ msg }}</div>{% endif %}
+{% if error %}<div class="aviso-desact mb-3"><b>No se pudo calcular la proyección.</b> {{ error }}</div>{% endif %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div>
+    <h1 class="h5 mb-1" style="color:var(--petroleo)">Alertas de altura para despacho</h1>
     {% if res %}
-      {% if aviso %}<div class="alert alert-light border small">{{ aviso }} La proyección parte de la última medición: es válida si la serie de temperaturas llega hasta hoy.</div>{% endif %}
-      {% if res.huecos_temperatura %}<div class="alert alert-warning small">La serie de temperaturas tiene huecos: {% for a,b in res.huecos_temperatura %}{{ a }} → {{ b }}{% if not loop.last %}; {% endif %}{% endfor %}. El GD acumulado queda subestimado.</div>{% endif %}
-      {% if res.mediciones_sin_temperatura %}<div class="alert alert-warning small">{{ res.mediciones_sin_temperatura }} mediciones sin temperatura para su fecha (excluidas).</div>{% endif %}
-      <div class="tarjeta"><div class="table-responsive">
-        <table class="table table-sm tabla">
-          <thead><tr><th>Local</th><th>MG</th><th>Fechas</th><th>Plantas</th><th>Última medición</th><th>Altura media (cm)</th>
-            <th>GD acum.</th><th>cm / GD</th><th>r</th><th>Altura proyectada (cm)</th></tr></thead>
-          <tbody>{% for f in res.resultados %}
-            <tr><td>{{ f.local }}</td><td>{{ f.mg }}</td><td>{{ f.n_fechas }}</td><td>{{ f.n_plantas }}</td><td>{{ f.ultima_fecha }}</td>
-              <td>{{ f.altura_actual }}</td><td>{{ f.gd_actual }}</td><td>{{ f.pendiente if f.pendiente is not none else '–' }}</td>
-              <td>{{ f.r if f.r is not none else '–' }}</td><td>{{ f.altura_proyectada if f.altura_proyectada is not none else '–' }}</td></tr>
-          {% else %}<tr><td colspan="10" class="text-secondary">No hay grupos con datos válidos.</td></tr>{% endfor %}</tbody>
-        </table>
-      </div></div>
+    <div class="fuente-datos">Conteo del <b>{{ res.conteo.fecha|fecha_corta }}</b> · {{ res.conteo.total|miles }} plantas con altura
+      · cargado {{ res.cargado[:16]|replace('T',' ') }}{% if res.conteo.archivo %} · {{ res.conteo.archivo }}{% endif %}</div>
     {% endif %}
   </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <form method="post" action="{{ url_for('web.alturas_cargar') }}" enctype="multipart/form-data" class="d-flex gap-2" id="form-carga">
+      <input class="form-control form-control-sm" type="file" name="archivo" accept=".xlsx,.xlsm" required style="max-width:260px">
+      <button class="btn btn-sm btn-verde">Cargar conteo</button>
+    </form>
+    <a class="btn btn-sm btn-contorno" href="{{ url_for('web.alturas_parametros') }}">Parámetros</a>
+  </div>
 </div>
+
+{% if not res and not error %}
+<div class="tarjeta">
+  <h2 class="titulo-sec">Todavía no hay un conteo cargado</h2>
+  <p class="mb-2">Subí el Excel del conteo semanal (el consolidado con la hoja <b>Consolidado</b>: LOCAL, SECTOR, TIPO_LOCAL, TRILLO,
+    PLAN_SEMESTRE, MG, ALTURA_M, CANTIDAD_PLANTAS). La web proyecta la altura de cada trillo y clon hasta el despacho y avisa:</p>
+  <ul class="mb-0">
+    <li><b>Poda:</b> trillos que pasarían de 55 cm en la fecha de despacho.</li>
+    <li><b>Fertilizar:</b> planta de crecimiento, rustificación o acopio que no llegaría a 23 cm.</li>
+    <li><b>Resumen por clon:</b> planta apta y faltante.</li>
+  </ul>
+</div>
+{% endif %}
+
+{% if res %}
+{% set p = res.parametros %}
+{% set k = res.kpi %}
+{% for a in res.avisos %}<div class="aviso-desact mb-2">{{ a }}</div>{% endfor %}
+
+<div class="row g-2 g-md-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="kpi">
+    <div class="kpi-lbl">Apta {{ p.h_min|int }}–{{ p.h_max|int }} cm · despacho</div>
+    <div class="kpi-val">{{ k.esperado_poda.desp_cra.apta|miles }}</div>
+    <div class="kpi-u">sem {{ res.desp.iso }} ({{ res.desp.inicio|fecha_dm }}) · crec., rust. y acopio</div></div></div>
+  <div class="col-6 col-lg-3"><div class="kpi k3">
+    <div class="kpi-lbl">No llega a {{ p.h_min|int }} cm · despacho</div>
+    <div class="kpi-val n1">{{ k.esperado_poda.desp_cra.bajo|miles }}</div>
+    <div class="kpi-u">con atraso (sem {{ res.atr.iso }}): {{ k.esperado_poda.atr_cra.bajo|miles }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="kpi k4">
+    <div class="kpi-lbl">Pasa {{ p.h_max|int }} cm sin podar · esperado</div>
+    <div class="kpi-val {{ 'n2' if k.esperado_sin_poda.atr.sobre >= 1 }}">{{ k.esperado_sin_poda.desp.sobre|miles }}</div>
+    <div class="kpi-u">con atraso: {{ k.esperado_sin_poda.atr.sobre|miles }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="kpi k4">
+    <div class="kpi-lbl">Pasa {{ p.h_max|int }} cm sin podar · alto</div>
+    <div class="kpi-val {{ 'n2' if k.alto_sin_poda.atr.sobre >= 1 }}">{{ k.alto_sin_poda.desp.sobre|miles }}</div>
+    <div class="kpi-u">con atraso: {{ k.alto_sin_poda.atr.sobre|miles }} · con el programa de poda: {{ k.alto_poda.atr.sobre|miles }}</div></div></div>
+</div>
+
+<!-- Poda -->
+<div class="tarjeta mb-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h2 class="titulo-sec mb-0">🔴 Poda · trillos que pasarían {{ p.h_max|int }} cm ({{ res.alertas_poda|length }})</h2>
+    <div class="leyenda"><span class="chip n2">en fecha de despacho</span><span class="chip n1">solo con atraso</span></div>
+  </div>
+  {% if res.alertas_poda %}
+  <div class="table-responsive mt-2">
+    <table class="table table-sm tabla">
+      <thead><tr><th>Local · trillo</th><th class="d-none d-md-table-cell txt">Plan</th><th class="d-none d-md-table-cell txt">Clones</th>
+        <th title="Escenario esperado, sin poda">&gt;{{ p.h_max|int }} esperado<br><span class="fw-normal small">fecha / atraso</span></th>
+        <th title="Escenario alto, sin poda">&gt;{{ p.h_max|int }} alto<br><span class="fw-normal small">fecha / atraso</span></th>
+        <th class="d-none d-sm-table-cell">Primera semana &gt;{{ p.h_max|int }}</th><th class="txt">Programa de poda</th></tr></thead>
+      <tbody>{% for a in res.alertas_poda %}
+        <tr>
+          <td><span class="chip n{{ a.nivel }}">{{ a.local }}{% if a.trillo not in ('', '0') %} · T{{ a.trillo }}{% endif %}</span></td>
+          <td class="d-none d-md-table-cell txt">{{ a.plan }}</td>
+          <td class="d-none d-md-table-cell txt">{{ a.mgs|join(', ') }}</td>
+          <td>{{ a.esp_desp|miles }} / {{ a.esp_atr|miles }}</td>
+          <td>{{ a.alto_desp|miles }} / {{ a.alto_atr|miles }}</td>
+          <td class="d-none d-sm-table-cell">{% if a.primera_semana %}sem {{ a.primera_semana.iso }} ({{ a.primera_semana.inicio|fecha_dm }}){% else %}–{% endif %}</td>
+          <td class="txt">{% if a.en_programa %}<span class="chip n0">sem {{ a.programa.semana }} · &gt;{{ a.programa.umbral|int }} → {{ a.programa.post|int }} cm</span>
+            {% if a.resid_atr >= 1 %}<div class="small text-danger">no alcanza: {{ a.resid_atr|miles }} igual pasan</div>{% endif %}
+            {% else %}<span class="chip n2">sin programa</span>{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <p class="nota mt-2">Plantas que superarían {{ p.h_max|int }} cm al cierre de la semana de despacho (sem {{ res.desp.iso }}) o con atraso (sem {{ res.atr.iso }}),
+    sin podar. "Primera semana" es cuando la planta más rápida lo superaría en el escenario alto: la poda tiene que ser antes.</p>
+  {% else %}
+  <p class="mb-0 mt-2">Ningún trillo pasaría {{ p.h_max|int }} cm hasta la semana {{ res.atr.iso }}, ni en el escenario alto.</p>
+  {% endif %}
+</div>
+
+<!-- Fertilización -->
+<div class="tarjeta mb-3">
+  {% set total_fert = res.alertas_fert|sum(attribute='plantas') %}
+  <h2 class="titulo-sec">🟠 Fertilizar · planta que no llegaría a {{ p.h_min|int }} cm ({{ total_fert|miles }} plantas)</h2>
+  {% if not res.fert_vigente %}
+  <div class="aviso-desact mb-2">Pasó el corte de fertilización (semana {{ p.fert_semana_corte }}). Esta planta conviene pasarla a un despacho posterior.</div>
+  {% endif %}
+  {% if res.alertas_fert %}
+  {% set por_local = {} %}
+  {% for a in res.alertas_fert %}{% set _ = por_local.update({a.local: por_local.get(a.local, 0) + a.plantas}) %}{% endfor %}
+  <div class="leyenda mb-2">{% for loc, n in por_local|dictsort(by='value', reverse=true) %}<span class="chip n1">{{ loc }} · {{ n|miles }}</span>{% endfor %}</div>
+  <details>
+    <summary class="small fw-semibold" style="color:var(--petroleo);cursor:pointer">Ver detalle por trillo y clon ({{ res.alertas_fert|length }} grupos)</summary>
+    <div class="table-responsive mt-2">
+      <table class="table table-sm tabla">
+        <thead><tr><th>Local · trillo</th><th class="txt">Clon</th><th class="d-none d-md-table-cell txt">Plan</th><th>Plantas</th></tr></thead>
+        <tbody>{% for a in res.alertas_fert %}
+          <tr><td>{{ a.local }}{% if a.trillo not in ('', '0') %} · T{{ a.trillo }}{% endif %}</td><td class="txt">{{ a.mg }}</td>
+            <td class="d-none d-md-table-cell txt">{{ a.plan }}</td><td class="fw-semibold">{{ a.plantas|miles }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+  </details>
+  {% endif %}
+  <p class="nota mt-2">Regla del área técnica: planta de crecimiento, rustificación o acopio por debajo de {{ p.fert_umbral|int }} cm que, con el crecimiento esperado,
+    no llegaría a {{ p.h_min|int }} cm en la semana {{ res.desp.iso }}. Nunca en trillos que ya tienen planta de más de {{ p.h_min|int }} cm.
+    Cortar la fertilización en la semana {{ p.fert_semana_corte }}{% if res.fert_corte %} ({{ res.fert_corte.inicio|fecha_dm }}){% endif %} para dar 3 semanas de rustificación.</p>
+</div>
+
+<!-- Resumen por clon -->
+<div class="tarjeta mb-3">
+  <h2 class="titulo-sec">Planta por clon a la fecha de despacho · crecimiento esperado, con poda</h2>
+  <div class="table-responsive">
+    <table class="table table-sm tabla">
+      <thead><tr><th>Clon</th><th class="d-none d-md-table-cell">Crec., rust. y acopio</th>
+        <th>Apta sem {{ res.desp.iso }}</th><th>No llega sem {{ res.desp.iso }}</th>
+        <th class="d-none d-sm-table-cell">No llega sem {{ res.atr.iso }}</th><th class="d-none d-lg-table-cell">Pasa {{ p.h_max|int }}</th>
+        <th class="d-none d-md-table-cell">En vegetación y sombra</th></tr></thead>
+      <tbody>{% for c in res.resumen_clon %}
+        <tr><td>{{ c.mg }}</td><td class="d-none d-md-table-cell">{{ c.cra|miles }}</td>
+          <td class="destacado">{{ c.desp.apta|miles }}</td><td>{{ c.desp.bajo|miles }}</td>
+          <td class="d-none d-sm-table-cell">{{ c.atr.bajo|miles }}</td><td class="d-none d-lg-table-cell">{{ c.desp.sobre|miles }}</td>
+          <td class="d-none d-md-table-cell text-secondary">{{ c.vs|miles }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+  <p class="nota mt-2">La planta de vegetación y sombra se muestra aparte: todavía no tiene que llegar a altura de despacho.</p>
+</div>
+
+<!-- Temperatura y supuestos -->
+<div class="row g-3">
+  <div class="col-lg-7"><div class="tarjeta">
+    <h2 class="titulo-sec">Temperatura usada en la proyección</h2>
+    <div class="table-responsive"><table class="table table-sm tabla">
+      <thead><tr><th>Semana</th><th>Inicio</th><th>T media esperado</th><th>T media alto</th><th>Factor crecimiento</th><th class="d-none d-sm-table-cell">Fuente</th></tr></thead>
+      <tbody>{% for s in res.semanas %}
+        <tr class="{{ 'fw-semibold' if s.indice in (res.i_desp, res.i_atr) }}"><td>{{ s.iso }}{% if s.indice == res.i_desp %} · despacho{% elif s.indice == res.i_atr %} · atraso{% endif %}</td>
+          <td>{{ s.inicio|fecha_dm }}</td><td>{{ s.tmed|dec }} °C</td><td>{{ s.tmed_alto|dec }} °C</td>
+          <td>{{ (([0, s.tmed - p.tb]|max) / (p.tref - p.tb) * 100)|round|int }} %</td>
+          <td class="d-none d-sm-table-cell text-secondary">{% if s.dias_pronostico == 7 %}pronóstico{% elif s.dias_pronostico > 0 %}pronóstico + normal{% else %}normal {{ p.anomalia|dec }} °C{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <p class="fuente-datos mb-0">Pronóstico: {{ res.fuente_temperatura }}. Factor = (T media − {{ p.tb|dec }})/({{ p.tref|dec }} − {{ p.tb|dec }}).</p>
+  </div></div>
+  <div class="col-lg-5"><div class="tarjeta">
+    <h2 class="titulo-sec">Cómo se calcula</h2>
+    <p class="nota mb-2">Modelo del área técnica (Proyección de alturas 2027-1). Cada grupo del conteo (local, trillo, clon y clase de altura) se divide en
+      3 alturas dentro de su clase × 3 velocidades ({{ p.velocidades|join(' / ') }}). Cada semana crece la tasa de su etapa × factor de temperatura.
+      La planta avanza de etapa según la duración de cada una. Escenario alto: tasas más altas y +{{ p.desvio_alto|dec }} °C.</p>
+    <p class="nota mb-0"><b>A validar:</b> semanas por etapa, tasas de vegetación y sombra, y reparto parejo de la planta dentro de cada clase de altura.
+      Los valores se cambian en <a href="{{ url_for('web.alturas_parametros') }}">Parámetros</a>.</p>
+  </div></div>
+</div>
+{% endif %}
 {% endblock %}

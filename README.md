@@ -13,7 +13,7 @@ con la identidad visual de Montes del Plata y adaptada a celular.
 | ET₀ Penman-Monteith FAO-56 | **Validado** contra los ejemplos resueltos de FAO-56 (tests) y contra la ET₀ de Open-Meteo |
 | ET₀ Hargreaves-Samani | Validado en la fórmula; solo control (subestima en días nublados) |
 | Alertas de grados día | **Criterio del área técnica**: suma móvil de 7 días (Tb 13 °C, tope 35 °C). 50 a <70 GD → alerta clones de alta tasa; ≥70 GD → alerta todos los materiales |
-| Altura ~ GD acumulados | **En desarrollo** (fase futura: alertas por local, MG, altura y cantidad a partir del conteo) |
+| Proyección de alturas | **Modelo del área técnica** (Proyeccion_Alturas_2027-1.xlsx), replicado exacto: tasa por etapa × factor térmico (Tb 10 °C, Tref 24,3 °C), 3 alturas × 3 velocidades, programa de poda. Alertas de poda (>55 cm), fertilización (<23 cm) y resumen por clon |
 
 ## Desarrollo local
 
@@ -59,6 +59,14 @@ Las API keys van en `config.toml` (excluido de git) o en las variables de entorn
 
 - Allen et al. (1998). FAO Irrigation and Drainage Paper 56. https://www.fao.org/4/x0490e/x0490e00.htm
 - Open-Meteo API: https://open-meteo.com/en/docs
+
+## Alturas (v3)
+
+1. Pestaña **Alturas** → **Cargar conteo**: el Excel consolidado del conteo semanal (hoja `Consolidado`).
+2. La web proyecta cada local × trillo × clon × clase de altura hasta las semanas de despacho y muestra solo alertas.
+3. **Parámetros**: tasas por etapa, temperaturas, semanas de despacho, fertilización y programa de poda (editables).
+
+El conteo y los parámetros se guardan en la base SQLite del servidor (no en GitHub).
 
 ## Identidad visual
 

@@ -1,10 +1,12 @@
 import csv
 import io
 
-from flask import Blueprint, current_app, jsonify, render_template, request, Response
+from flask import Blueprint, current_app, jsonify, redirect, render_template, request, Response, url_for
 
 from .. import servicio
-from ..core import alturas
+from ..alturas import servicio as alt
+from ..alturas.conteo import leer_conteo, ErrorConteo
+from ..alturas.parametros import por_defecto, NOMBRES_ETAPA, ETAPAS, MESES
 from ..providers.base import ErrorProveedor
 
 bp = Blueprint("web", __name__)
@@ -75,25 +77,51 @@ def grados_dia():
     return render_template("grados_dia.html", t=t)
 
 
-@bp.route("/alturas", methods=["GET", "POST"])
+def _almacen():
+    return current_app.config["ALTURAS"]
+
+
+@bp.get("/alturas")
 def alturas_view():
-    g = _cfg()["grados_dia"]
-    if request.method == "GET":
-        return render_template("alturas.html", res=None, error=None, g=g)
-    fa, ft = request.files.get("archivo_alturas"), request.files.get("archivo_temp")
-    if not fa or not ft or not fa.filename or not ft.filename:
-        return render_template("alturas.html", res=None, error="Faltan archivos.", g=g), 400
-    gd_futuros, aviso = None, None
-    if request.form.get("proyectar"):
-        try:
-            u = _cfg()["ubicacion"]
-            t = _tabla(u["lat"], u["lon"])
-            gd_futuros = t["gd_pronosticado"]
-            aviso = f"Proyección con {gd_futuros} GD pronosticados ({len(t['filas'])} días, {u['nombre']})."
-        except ErrorProveedor as e:
-            aviso = f"Sin proyección: {e}"
+    msg = request.args.get("msg")
     try:
-        res = alturas.analizar(fa.read(), ft.read(), g["tb"], g["tsup"], gd_futuros)
+        res = alt.calcular(_cfg(), current_app.config["CACHE"], _almacen())
     except ValueError as e:
-        return render_template("alturas.html", res=None, error=str(e), g=g), 400
-    return render_template("alturas.html", res=res, error=None, aviso=aviso, g=g)
+        return render_template("alturas.html", res=None, error=str(e), msg=msg)
+    return render_template("alturas.html", res=res, error=None, msg=msg)
+
+
+@bp.post("/alturas/cargar")
+def alturas_cargar():
+    f = request.files.get("archivo")
+    if not f or not f.filename:
+        return redirect(url_for("web.alturas_view", msg="Elegí el archivo del conteo."))
+    if not f.filename.lower().endswith((".xlsx", ".xlsm")):
+        return redirect(url_for("web.alturas_view", msg="El conteo tiene que ser un Excel (.xlsx)."))
+    try:
+        conteo = leer_conteo(f.read(), f.filename)
+    except ErrorConteo as e:
+        return redirect(url_for("web.alturas_view", msg=f"No se pudo leer el conteo: {e}"))
+    _almacen().guardar("conteo", conteo)
+    return redirect(url_for("web.alturas_view", msg=f"Conteo del {conteo['fecha']} cargado: "
+                            f"{conteo['total']:,.0f} plantas con altura.".replace(",", ".")))
+
+
+@bp.route("/alturas/parametros", methods=["GET", "POST"])
+def alturas_parametros():
+    errores, guardado = [], False
+    if request.method == "POST":
+        if request.form.get("accion") == "restaurar":
+            _almacen().borrar("parametros")
+            return redirect(url_for("web.alturas_parametros", ok="restaurado"))
+        try:
+            p, errores = alt.guardar_parametros(_almacen(), request.form)
+        except (ValueError, TypeError):
+            p, errores = alt.parametros(_almacen())[0], ["Hay valores vacíos o que no son números."]
+        guardado = not errores
+    else:
+        p, _ = alt.parametros(_almacen())
+    _, cuando = _almacen().leer("parametros")
+    return render_template("alturas_parametros.html", p=p, errores=errores, guardado=guardado,
+                           ok=request.args.get("ok"), cuando=cuando, defecto=por_defecto(),
+                           etapas=ETAPAS, nombres=NOMBRES_ETAPA, meses=MESES)

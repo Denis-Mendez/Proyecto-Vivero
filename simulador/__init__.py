@@ -4,13 +4,16 @@ from flask import Flask
 from .config import cargar_config, carpeta_datos
 from .storage.cache import Cache
 
-__version__ = "2.2.1"
+__version__ = "3.0.0"
 
 
 def create_app(cfg: dict | None = None, ruta_db=None) -> Flask:
     app = Flask(__name__, template_folder="web/templates", static_folder="web/static")
     app.config["SIM"] = cfg or cargar_config()
-    app.config["CACHE"] = Cache(ruta_db or carpeta_datos() / "simulador_vivero.db")
+    ruta_db = ruta_db or carpeta_datos() / "simulador_vivero.db"
+    app.config["CACHE"] = Cache(ruta_db)
+    from .alturas.servicio import Almacen
+    app.config["ALTURAS"] = Almacen(ruta_db)
     app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024   # CSV de hasta 20 MB
 
     from .web.routes import bp
@@ -29,6 +32,15 @@ def create_app(cfg: dict | None = None, ruta_db=None) -> Flask:
         import datetime as _dt
         d = _dt.date.fromisoformat(iso)
         return f"{['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'][d.weekday()]} {d:%d/%m}"
+
+    @app.template_filter("miles")
+    def _miles(v):
+        """7465702.4 -> '7.465.702'."""
+        return "–" if v is None else f"{v:,.0f}".replace(",", ".")
+
+    @app.template_filter("fecha_dm")
+    def _fecha_dm(iso):
+        return f"{iso[8:10]}/{iso[5:7]}" if iso else "–"
 
     @app.context_processor
     def _version():

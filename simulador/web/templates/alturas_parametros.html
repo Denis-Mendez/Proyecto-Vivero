@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block titulo %}Parámetros de alturas · Simulador Vivero{% endblock %}
+{% block contenido %}
+{% macro campo(nombre, valor, etiqueta, ayuda='', paso='any', ancho='col-6 col-md-3') %}
+<div class="{{ ancho }}">
+  <label class="form-label small mb-1" for="{{ nombre }}">{{ etiqueta }}</label>
+  <input class="form-control form-control-sm" type="number" step="{{ paso }}" inputmode="decimal" id="{{ nombre }}" name="{{ nombre }}" value="{{ valor }}" required>
+  {% if ayuda %}<div class="form-text">{{ ayuda }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div>
+    <h1 class="h5 mb-1" style="color:var(--petroleo)">Parámetros de la proyección de alturas</h1>
+    <div class="fuente-datos">{% if cuando %}Modificados el {{ cuando[:16]|replace('T',' ') }}{% else %}Valores del modelo del área técnica (sin cambios){% endif %}</div>
+  </div>
+  <a class="btn btn-sm btn-contorno" href="{{ url_for('web.alturas_view') }}">‹ Volver a las alertas</a>
+</div>
+
+{% if guardado %}<div class="alert alert-success py-2">Parámetros guardados. Las alertas ya usan los valores nuevos.</div>{% endif %}
+{% if ok == 'restaurado' %}<div class="alert alert-success py-2">Se restauraron los valores del modelo del área técnica.</div>{% endif %}
+{% if errores %}<div class="aviso-desact mb-3"><b>No se guardó:</b><ul class="mb-0">{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+<form method="post">
+  <div class="tarjeta mb-3">
+    <h2 class="titulo-sec">Despacho y fertilización</h2>
+    <div class="row g-2">
+      {{ campo('h_min', p.h_min, 'Altura mínima (cm)') }}
+      {{ campo('h_max', p.h_max, 'Altura máxima (cm)') }}
+      {{ campo('semana_despacho', p.semana_despacho, 'Semana ISO de despacho', 'Se evalúa al cierre de la semana', 1) }}
+      {{ campo('semana_atraso', p.semana_atraso, 'Semana ISO con atraso', '', 1) }}
+      {{ campo('fert_umbral', p.fert_umbral, 'Fertilizar planta de menos de (cm)') }}
+      {{ campo('fert_semana_corte', p.fert_semana_corte, 'Última semana ISO de fertilización', '', 1) }}
+    </div>
+  </div>
+
+  <div class="tarjeta mb-3">
+    <h2 class="titulo-sec">Temperatura</h2>
+    <div class="row g-2">
+      {{ campo('tb', p.tb, 'Temperatura base Tb (°C)', 'Sin crecimiento por debajo') }}
+      {{ campo('tref', p.tref, 'Temperatura de referencia (°C)', 'La tasa base vale 100 %') }}
+      {{ campo('anomalia', p.anomalia, 'Anomalía sobre la normal (°C)', 'Después del pronóstico') }}
+      {{ campo('desvio_alto', p.desvio_alto, 'Escenario alto: grados extra (°C)') }}
+    </div>
+    <div class="mt-3 small fw-semibold" style="color:var(--petroleo)">Temperatura media normal por mes (°C, valor al día 15)</div>
+    <div class="row g-2 mt-0">
+      {% for m in meses %}{{ campo('normal_' ~ loop.index0, p.normales[loop.index0], m, '', 'any', 'col-3 col-md-2 col-xl-1') }}{% endfor %}
+    </div>
+    <p class="nota mt-2">Noviembre a abril: normal de 30 años (Climatempo) del modelo del área técnica. Mayo a octubre: NASA POWER 2001–2025.</p>
+  </div>
+
+  <div class="tarjeta mb-3">
+    <h2 class="titulo-sec">Etapas · tasa base de crecimiento (cm/semana a la temperatura de referencia)</h2>
+    <div class="table-responsive"><table class="table table-sm tabla align-middle">
+      <thead><tr><th>Etapa</th><th>Duración (semanas)</th><th>Tasa esperada</th><th>Tasa alta</th></tr></thead>
+      <tbody>{% for e in etapas %}{% set d = p.etapas[e] %}
+        <tr><td>{{ nombres[e] }}</td>
+          <td>{% if e == 'A' %}<input type="hidden" name="dur_A" value="0">hasta despacho{% else %}<input class="form-control form-control-sm text-end" type="number" step="1" min="0" name="dur_{{ e }}" value="{{ d.dur }}" required>{% endif %}</td>
+          <td><input class="form-control form-control-sm text-end" type="number" step="any" name="tc_{{ e }}" value="{{ d.tc }}" required></td>
+          <td><input class="form-control form-control-sm text-end" type="number" step="any" name="tcalta_{{ e }}" value="{{ d.tc_alta }}" required></td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <div class="row g-2">
+      {{ campo('vel_0', p.velocidades[0], 'Multiplicador planta lenta') }}
+      {{ campo('vel_1', p.velocidades[1], 'Multiplicador planta media') }}
+      {{ campo('vel_2', p.velocidades[2], 'Multiplicador planta rápida') }}
+    </div>
+    <p class="nota mt-2">A la planta le queda la mitad de la duración de su etapa actual. Las tres velocidades representan la variación entre plantas (1/3 cada una).</p>
+  </div>
+
+  <div class="tarjeta mb-3">
+    <h2 class="titulo-sec">Programa de poda</h2>
+    <p class="nota mb-2">En la semana indicada, toda planta que supere el umbral se lleva a la altura post-poda. Trillo vacío = todos los trillos del local y plan.
+      Para borrar una fila, dejá el local vacío.</p>
+    <div class="table-responsive"><table class="table table-sm tabla align-middle">
+      <thead><tr><th>Local</th><th>Plan</th><th>Trillo</th><th>Semana ISO</th><th>Umbral (cm)</th><th>Post-poda (cm)</th><th>Nota</th></tr></thead>
+      <tbody>{% for r in p.poda + [{}, {}, {}] %}{% set i = loop.index0 %}
+        <tr>
+          <td><input class="form-control form-control-sm" name="poda_local_{{ i }}" value="{{ r.local or '' }}" placeholder="ACOPIO 1B" style="min-width:110px"></td>
+          <td><input class="form-control form-control-sm" name="poda_plan_{{ i }}" value="{{ r.plan or '' }}" placeholder="2027_1" style="min-width:80px"></td>
+          <td><input class="form-control form-control-sm" name="poda_trillo_{{ i }}" value="{{ '' if r.trillo == 'TODOS' else (r.trillo or '') }}" placeholder="todos" style="min-width:70px"></td>
+          <td><input class="form-control form-control-sm text-end" type="number" step="1" name="poda_semana_{{ i }}" value="{{ r.semana if r.semana is defined else '' }}" style="min-width:70px"></td>
+          <td><input class="form-control form-control-sm text-end" type="number" step="any" name="poda_umbral_{{ i }}" value="{{ r.umbral if r.umbral is defined else '' }}" style="min-width:70px"></td>
+          <td><input class="form-control form-control-sm text-end" type="number" step="any" name="poda_post_{{ i }}" value="{{ r.post if r.post is defined else '' }}" style="min-width:70px"></td>
+          <td><input class="form-control form-control-sm" name="poda_nota_{{ i }}" value="{{ r.nota or '' }}" style="min-width:180px"></td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 mb-4">
+    <button class="btn btn-verde" name="accion" value="guardar">Guardar parámetros</button>
+    <button class="btn btn-contorno" name="accion" value="restaurar" formnovalidate
+            onclick="return confirm('¿Volver a los valores del modelo del área técnica? Se pierden los cambios guardados.')">Restaurar valores del área técnica</button>
+  </div>
+</form>
+{% endblock %}

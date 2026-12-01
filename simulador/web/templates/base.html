@@ -22,7 +22,7 @@
       <nav class="menu" aria-label="Secciones">
         <a class="{% if request.path == '/' %}activo{% endif %}" href="/"><span class="d-none d-sm-inline">Pronóstico y </span>ET₀</a>
         <a class="{% if request.path.startswith('/grados-dia') %}activo{% endif %}" id="link-gd" href="/grados-dia">Alertas <span class="d-none d-sm-inline">grados día</span><span class="d-sm-none">GD</span></a>
-        <a class="{% if request.path.startswith('/alturas') %}activo{% endif %}" href="/alturas">Alturas<span class="prox">próx.</span></a>
+        <a class="{% if request.path.startswith('/alturas') %}activo{% endif %}" href="/alturas">Alturas</a>
       </nav>
     </div>
     <div class="franja"></div>
